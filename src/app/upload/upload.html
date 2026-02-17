@@ -1,0 +1,207 @@
+<!-- upload.html - VERSION SIMPLE TEST -->
+<div class="page">
+  
+  <!-- TITRE PRINCIPAL DE L'APPLICATION -->
+  <h1 class="titre">
+    Fusionneur de Documents
+  </h1>
+  
+  <!-- Sous-titre descriptif -->
+  <p class="sous-titre">
+    Combine plusieurs fichiers en un seul PDF
+  </p>
+
+  <!-- ZONE DE DRAG & DROP - INTERACTIVE -->
+<div style="text-align: center; margin: 40px 0;">
+  
+  <!-- 
+    ZONE VISUELLE - C'est le conteneur principal pour le drag & drop
+    (click)="inputFichier.click()" : Simule un clic sur l'input file caché
+    (dragover)="surDrag($event)" : Déclenché quand on glisse un fichier AU-DESSUS
+    (dragleave)="finDrag($event)" : Déclenché quand on SORT de la zone
+    (drop)="surDrop($event)" : Déclenché quand on DÉPOSE un fichier
+    [style.border-color] et [style.background] : Changent la couleur selon dragActif
+  -->
+  <div style="border: 3px dashed #4CAF50; 
+              border-radius: 15px; 
+              padding: 60px 20px; 
+              background: #f9f9f9;
+              cursor: pointer;
+              margin-bottom: 20px;"
+       (click)="inputFichier.click()"
+       (dragover)="surDrag($event)"
+       (dragleave)="finDrag($event)"
+       (drop)="surDrop($event)"
+       [style.border-color]="dragActif ? '#FF9800' : '#4CAF50'"
+       [style.background]="dragActif ? '#FFF3E0' : '#f9f9f9'">
+    
+    <!-- 
+      Message dynamique qui change quand on glisse un fichier
+      dragActif est une variable TypeScript qui devient true pendant le drag
+    -->
+    <div style="font-size: 20px; font-weight: bold; color: #333; margin-bottom: 10px;">
+      {{ dragActif ? ' Lâchez pour déposer !' : ' Glissez vos fichiers ici' }}
+    </div>
+    
+    <!-- Texte d'instruction secondaire -->
+    <div style="color: #666; font-size: 16px;">
+      ou cliquez n'importe où dans cette zone
+    </div>
+  </div>
+
+  <!-- INPUT FILE CACHÉ - ÉLÉMENT CRUCIAL -->
+  <!-- 
+    #inputFichier : Template reference variable pour accéder à cet input depuis TypeScript
+    type="file" : Spécifie que c'est un sélecteur de fichiers
+    multiple : Permet de sélectionner plusieurs fichiers à la fois
+    (change)="selectionFichiers($event)" : Déclenché quand des fichiers sont sélectionnés
+    accept : Filtre les types de fichiers autorisés (.jpg, .jpeg, .png, .pdf)
+    style="display: none;" : Cache l'input mais le garde fonctionnel
+  -->
+  <input #inputFichier
+         type="file"
+         multiple
+         (change)="selectionFichiers($event)"
+         accept=".jpg,.jpeg,.png,.pdf"
+         style="display: none;">
+  
+  <!-- FORMATS ACCEPTÉS - BADGES VISUELS -->
+  
+  <div class="formats">
+    <span>Formats acceptés :</span> 
+    <span class="badge">JPG</span>   <!-- Badge pour JPEG -->
+    <span class="badge">PNG</span>   <!-- Badge pour PNG -->
+    <span class="badge">PDF</span>   <!-- Badge pour PDF -->
+  </div>
+
+  <!-- LISTE DES FICHIERS SÉLECTIONNÉS -->
+  <!-- 
+    *ngIf="fichiers.length > 0" : Cette section n'apparaît QUE s'il y a des fichiers
+    fichiers est un tableau TypeScript qui contient tous les fichiers sélectionnés
+  -->
+  <div *ngIf="fichiers.length > 0" class="liste-section">
+    <h2 class="liste-titre">
+      Fichiers sélectionnés ({{ fichiers.length }}) <!-- Compteur dynamique -->
+    </h2>
+    
+    <!-- Conteneur avec défilement pour les fichiers -->
+    <div class="liste">
+      <!-- 
+        *ngFor="let fichier of fichiers; let i = index" : Boucle sur CHAQUE fichier
+        let i = index : Récupère la position du fichier dans le tableau (0,1,2...)
+      -->
+      <div *ngFor="let fichier of fichiers; let i = index" class="item">
+        <!-- Informations sur le fichier -->
+        <div class="item-infos">
+          <div class="item-nom">{{ fichier.name }}</div> <!-- Nom du fichier -->
+          <div class="item-details">
+            {{ tailleKB(fichier.size) }} KB •  <!-- Taille en KiloOctets -->
+            {{ estImage(fichier) ? 'Image' : 'Document' }} <!-- Type détecté -->
+          </div>
+        </div>
+        
+        <!-- 
+          BOUTON SUPPRIMER - Pour retirer un fichier de la liste
+          (click)="supprimer(i)" : Appelle la méthode avec l'index du fichier
+        -->
+        <button class="btn-supprimer" 
+                (click)="supprimer(i)" 
+                title="Supprimer">
+          ×  <!-- Symbole "X" pour suppression -->
+        </button>
+      </div>
+    </div>
+  </div>
+  <!-- ÉTAT VIDE - AFFICHÉ QUAND AUCUN FICHIER -->
+  <!-- 
+    *ngIf="fichiers.length === 0" : S'affiche UNIQUEMENT quand le tableau est vide
+    C'est l'inverse de la section précédente
+  -->
+  <div *ngIf="fichiers.length === 0" class="vide">
+    <p class="vide-texte">Aucun fichier ajouté</p>
+    <p class="sous-texte">Votre liste de fichiers apparaîtra ici</p>
+  </div>
+  <!-- BOUTONS D'ACTION PRINCIPAUX -->
+  <div class="actions">
+    <!-- 
+      BOUTON VALIDÉ (Envoyer au serveur)
+      (click)="uploaderFichiers()" : Déclenche l'upload vers le backend
+      [disabled] : Désactivé si aucun fichier OU upload en cours
+    -->
+    <button class="btn-secondaire"
+            (click)="uploaderFichiers()"
+            [disabled]="fichiers.length === 0 || uploadEnCours">
+      <span *ngIf="!uploadEnCours">Validé</span>  <!-- État normal -->
+      <span *ngIf="uploadEnCours"> en cours...</span>  <!-- État chargement -->
+    </button>
+
+    <!-- 
+      BOUTON FUSIONNER - Action principale
+      (click)="fusionnerPDF()" : Déclenche la fusion des fichiers
+      [disabled] : Désactivé si peutFusionner est false OU fusion en cours
+      peutFusionner est une propriété calculée dans le TypeScript
+    -->
+    <button class="btn-principal"
+            (click)="fusionnerPDF()"
+            [disabled]="!peutFusionner || enCours">
+      <span *ngIf="!enCours">Fusionner et Télécharger</span>
+      <span *ngIf="enCours">Fusion en cours...</span>
+    </button>
+    
+    <!-- Information supplémentaire sous les boutons -->
+    <p class="actions-info">
+      Mode test activé - Tous les formats acceptés
+    </p>
+  </div>
+  
+  <!-- MESSAGES DE STATUT - RETOUR UTILISATEUR -->
+  <!-- 
+    *ngIf="messageStatut" : N'apparaît que s'il y a un message à afficher
+    messageStatut est une variable TypeScript qui contient le texte du message
+  -->
+  <div *ngIf="messageStatut" class="message-statut">
+    {{ messageStatut }}  <!-- Affichage du message (succès, erreur, info) -->
+  </div>
+  
+  <!-- SECTION DE DÉBOGAGE - INFORMATIONS TECHNIQUES -->
+  <!-- 
+    Cette section affiche des variables pour le développement
+    Visible uniquement en mode test/débogage
+  -->
+  <div style="margin-top: 30px; padding: 15px; background: #f5f5f5; border-radius: 8px; font-size: 12px; color: #666;">
+    <p><strong>Mode débogage :</strong></p>
+    <p>Fichiers locaux: {{ fichiers.length }}</p>  <!-- Nombre de fichiers locaux -->
+    <p>Fichiers serveur: {{ fichiersUploades.length }}</p>  <!-- Fichiers sur backend -->
+    <p>dragActif: {{ dragActif }}</p>  <!-- État du drag & drop -->
+    <p>Regardez la console (F12) pour les logs</p>  <!-- Instruction -->
+  </div>
+
+</div>
+
+<!-- STYLES CSS INLINE - GARANTIE DE FONCTIONNEMENT -->
+<style>
+  /* GARANTIR que l'input est cliquable */
+  /* !important force ces règles à s'appliquer même si d'autres CSS les contredisent */
+  
+  .zone-depot {
+    position: relative !important;  /* Position relative pour le positionnement absolu */
+    cursor: pointer !important;     /* Curseur en forme de main */
+  }
+  
+  /* Règles pour l'input file caché */
+  input[type="file"].cache {
+    position: absolute !important;  /* Positionnement absolu dans le parent */
+    top: 0 !important;             /* Collé en haut */
+    left: 0 !important;            /* Collé à gauche */
+    width: 100% !important;        /* Largeur totale */
+    height: 100% !important;       /* Hauteur totale */
+    opacity: 0 !important;         /* Complètement transparent */
+    cursor: pointer !important;    /* Curseur en forme de main */
+    z-index: 1000 !important;      /* Au-dessus de tout */
+  }
+  
+  /* Empêche le contenu de bloquer les clics */
+  .contenu-depot {
+    pointer-events: none !important;  /* Les clics traversent cet élément */
+  }
+</style>
